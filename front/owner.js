@@ -1,4 +1,4 @@
-const OWNER_API_BASE = "http://localhost:5000";
+const OWNER_API_BASE = "https://akdova-backend.onrender.com";
 
 const navButtons = document.querySelectorAll(".nav-link[data-tab]");
 const tabSections = document.querySelectorAll(".tab-content");

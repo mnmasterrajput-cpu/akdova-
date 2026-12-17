@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:5000";
+const API_BASE = "https://akdova-backend.onrender.com";
 const USER_STORAGE_KEY = "akdova_user";
 
 // Storefront & Modal DOM
