@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akdova — Shop With Confidence</title>
+  <link rel="stylesheet" href="akdova.css" />
+</head>
+<body>
+  <!-- 1. Hero Banner -->
+  <header class="hero-section" aria-label="Akdova Hero Banner">
+    <div class="hero-frame">
+      <img
+        src="image.png"
+        alt="Akdova — Discover Your Next Favorite Style"
+        class="hero-img"
+      />
+    </div>
+  </header>
+
+  <!-- 2. Navigation Bar -->
+  <nav class="navbar" aria-label="Primary Navigation">
+    <div class="nav-inner">
+      <a href="#home" class="nav-brand" data-tab="home">Akdova</a>
+      <ul class="nav-links">
+        <li><a href="#home" class="nav-link active" data-tab="home">Home</a></li>
+        <li>
+          <a href="#my-cart" class="nav-link" data-tab="cart">
+            My Cart (<span id="nav-cart-count">0</span>)
+          </a>
+        </li>
+        <li><a href="#my-order" class="nav-link" data-tab="order">My Order</a></li>
+        <li><a href="#account" class="nav-link" data-tab="account">Account</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- 3. Main Body Views -->
+  <main class="main-body">
+    <!-- TAB 1: HOME -->
+    <section id="tab-home" class="tab-panel active" aria-label="Storefront Content">
+      <div class="storefront-section">
+        <div class="section-header">
+          <h2>Trending Products</h2>
+          <span id="items-count" class="items-count">Loading...</span>
+        </div>
+        <div id="products-grid" class="products-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MY CART -->
+    <section id="tab-cart" class="tab-panel" aria-label="My Cart">
+      <div class="panel-box">
+        <div class="section-header">
+          <h2>My Cart</h2>
+          <span id="cart-user-label" class="items-count"></span>
+        </div>
+        <div id="cart-items-list" class="panel-list"></div>
+        <div id="cart-footer" class="cart-footer" style="display: none;">
+          <div>
+            <span>Cart Total:</span>
+            <strong id="cart-grand-total" class="total-amount">₹0</strong>
+          </div>
+          <button type="button" id="cart-checkout-btn" class="btn-primary">
+            Order Cart Items
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MY ORDERS -->
+    <section id="tab-order" class="tab-panel" aria-label="My Orders">
+      <div class="panel-box">
+        <div class="section-header">
+          <h2>My Orders</h2>
+          <span id="order-user-label" class="items-count"></span>
+        </div>
+        <div id="orders-list" class="panel-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ACCOUNT -->
+    <section id="tab-account" class="tab-panel" aria-label="Account">
+      <div class="panel-box">
+        <h2>Account</h2>
+        <div id="account-status-card" class="account-card"></div>
+
+        <form id="account-login-form" class="stacked-form">
+          <label>
+            Mobile Number
+            <input type="tel" id="acc-mobile" placeholder="10-digit mobile number" required />
+          </label>
+          <label>
+            Username
+            <input type="text" id="acc-username" placeholder="Apna naam likho" required />
+          </label>
+          <button type="submit" class="btn-primary">Save & Login</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Detail Modal -->
+  <div id="product-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button type="button" id="close-modal-btn" class="modal-close" aria-label="Close">×</button>
+
+      <div class="modal-body">
+        <div class="modal-gallery-wrap">
+          <div id="modal-scroll-gallery" class="modal-scroll-gallery"></div>
+          <p class="scroll-hint">← Swipe / Scroll left for more photos →</p>
+        </div>
+
+        <div class="modal-details">
+          <div class="modal-meta-top">
+            <span id="modal-item-id" class="item-id-badge">ID: #</span>
+            <span id="modal-stock" class="stock-badge">Stock: -</span>
+          </div>
+
+          <h3 id="modal-title" class="modal-title"></h3>
+
+          <div class="price-row">
+            <span id="modal-final-price" class="final-price">₹0</span>
+            <span id="modal-real-price" class="real-price">₹0</span>
+            <span id="modal-discount-tag" class="discount-tag">0% OFF</span>
+          </div>
+
+          <p id="modal-about" class="modal-about"></p>
+
+          <div class="option-block">
+            <label class="option-label">Select Size:</label>
+            <div id="modal-sizes" class="sizes-group"></div>
+          </div>
+
+          <div class="option-block">
+            <label class="option-label">Quantity:</label>
+            <div class="qty-control">
+              <button type="button" id="qty-minus" class="qty-btn">−</button>
+              <span id="qty-value" class="qty-value">1</span>
+              <button type="button" id="qty-plus" class="qty-btn">+</button>
+            </div>
+          </div>
+
+          <div class="total-box">
+            <span>Total Price:</span>
+            <strong id="modal-total-price" class="total-amount">₹0</strong>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" id="modal-cart-btn" class="btn-secondary">Add to Cart</button>
+            <button type="button" id="modal-shop-btn" class="btn-primary">
+              Shop Now (<span id="shop-btn-total">₹0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Guard Modal -->
+  <div id="login-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card small-modal" role="dialog" aria-modal="true">
+      <button type="button" id="close-login-modal-btn" class="modal-close" aria-label="Close">×</button>
+      <h3>Login Required</h3>
+      <p class="modal-subtext">Cart ya Order ke liye apna Mobile Number aur Username enter karo.</p>
+
+      <form id="guard-login-form" class="stacked-form">
+        <label>
+          Mobile Number
+          <input type="tel" id="guard-mobile" placeholder="10-digit mobile number" required />
+        </label>
+        <label>
+          Username
+          <input type="text" id="guard-username" placeholder="Apna naam likho" required />
+        </label>
+        <button type="submit" class="btn-primary">Continue</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delivery Details Modal -->
+  <div id="delivery-modal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card small-modal" role="dialog" aria-modal="true">
+      <button type="button" id="close-delivery-modal-btn" class="modal-close" aria-label="Close">×</button>
+      <h3>Delivery Details</h3>
+      <p class="modal-subtext">
+        Order Total: <strong id="delivery-total-preview">₹0</strong>
+      </p>
+
+      <form id="delivery-form" class="stacked-form">
+        <label>
+          Full Name
+          <input type="text" id="del-name" placeholder="Receiver ka naam" required />
+        </label>
+        <label>
+          Delivery Mobile Number
+          <input type="tel" id="del-phone" placeholder="Delivery phone number" required />
+        </label>
+        <label>
+          Full Address
+          <textarea id="del-address" rows="3" placeholder="House no, street, landmark" required></textarea>
+        </label>
+        <label>
+          City
+          <input type="text" id="del-city" placeholder="City / District" required />
+        </label>
+        <label>
+          Pincode
+          <input type="text" id="del-pincode" maxlength="10" placeholder="6-digit pincode" required />
+        </label>
+        <button type="submit" class="btn-primary">Confirm Order</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. About Section -->
+  <footer id="about" class="about-section">
+    <div class="about-inner">
+      <span class="about-tag">About Akdova</span>
+      <h2>Shop With Confidence</h2>
+      <p>
+        Akdova brings together everyday essentials, trending styles, and dependable
+        shopping with a smooth experience from browsing to doorstep delivery.
+      </p>
+      <div class="about-highlights">
+        <div class="highlight-box">
+          <strong>Fast Delivery</strong>
+          <span>Reliable order dispatch & tracking</span>
+        </div>
+        <div class="highlight-box">
+          <strong>Easy Returns</strong>
+          <span>Hassle-free support on eligible items</span>
+        </div>
+        <div class="highlight-box">
+          <strong>Secure Checkout</strong>
+          <span>Safe & transparent shopping</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="akdova.js"></script>
+</body>
+</html>

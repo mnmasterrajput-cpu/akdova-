@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Akdova — Owner Panel</title>
+  <link rel="stylesheet" href="owner.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#" class="brand">Akdova Owner</a>
+
+      <nav class="nav-menu" aria-label="Owner Navigation">
+        <button type="button" class="nav-link active" data-tab="add-item">Add Item</button>
+        <button type="button" class="nav-link" data-tab="edit-item">Edit Item</button>
+        <button type="button" class="nav-link" data-tab="order">Order</button>
+        <button type="button" class="nav-link" data-tab="users">Users</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- 1. ADD ITEM -->
+    <section id="add-item" class="tab-content active">
+      <h1>Add Item</h1>
+      <p class="subtitle">Naya product add karne ka section.</p>
+
+      <form id="addItemForm" class="card form-grid">
+        <div class="form-group span-2">
+          <label for="productName">Product Name</label>
+          <input type="text" id="productName" name="product_name" placeholder="Enter product name" required />
+        </div>
+
+        <div class="form-group">
+          <label for="realPrice">Real Price</label>
+          <input type="number" id="realPrice" name="real_price" placeholder="0" required />
+        </div>
+
+        <div class="form-group">
+          <label for="discount">Discount (%)</label>
+          <input type="number" id="discount" name="discount" placeholder="0" />
+        </div>
+
+        <div class="form-group">
+          <label for="stock">Available Stock</label>
+          <input type="number" id="stock" name="available_stock" placeholder="0" required />
+        </div>
+
+        <div class="form-group">
+          <label for="sizes">Available Sizes</label>
+          <input type="text" id="sizes" name="available_sizes" placeholder="e.g. S, M, L, XL" />
+        </div>
+
+        <div class="form-group">
+          <label for="mainImg">Main Image</label>
+          <input type="file" id="mainImg" name="main_img" accept="image/*" required />
+        </div>
+
+        <div class="form-group">
+          <label for="otherImg">Other Image</label>
+          <input type="file" id="otherImg" name="other_img" accept="image/*" />
+        </div>
+
+        <div class="form-group span-2">
+          <label for="aboutProduct">About Product</label>
+          <textarea id="aboutProduct" name="about_product" rows="4" placeholder="Product details..."></textarea>
+        </div>
+
+        <div class="form-actions span-2">
+          <button type="submit" class="btn-primary">Save Item</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 2. EDIT ITEM -->
+    <section id="edit-item" class="tab-content">
+      <h1>Edit Item</h1>
+      <p class="subtitle">Kisi item par click karke uski images dekho aur sirf information edit ya delete karo.</p>
+
+      <div class="edit-layout">
+        <div class="card">
+          <h3>Uploaded Items</h3>
+          <div id="ownerItemsList" class="items-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>Item Details & Info Editor</h3>
+          <div id="editEmptyState" class="muted-note">
+            Left list mein kisi item par click karo.
+          </div>
+
+          <div id="editEditorWrap" style="display: none;">
+            <div class="preview-images-row" id="editPreviewImages"></div>
+
+            <form id="editItemForm" class="stacked-form">
+              <input type="hidden" id="editItemId" />
+
+              <label>
+                Product Name
+                <input type="text" id="editProductName" required />
+              </label>
+
+              <div class="two-col">
+                <label>
+                  Real Price (₹)
+                  <input type="number" id="editRealPrice" required />
+                </label>
+
+                <label>
+                  Discount (%)
+                  <input type="number" id="editDiscount" />
+                </label>
+              </div>
+
+              <div class="two-col">
+                <label>
+                  Available Stock
+                  <input type="number" id="editStock" required />
+                </label>
+
+                <label>
+                  Available Sizes
+                  <input type="text" id="editSizes" placeholder="S, M, L, XL" />
+                </label>
+              </div>
+
+              <label>
+                About Product
+                <textarea id="editAboutProduct" rows="3"></textarea>
+              </label>
+
+              <div class="editor-btn-row">
+                <button type="submit" class="btn-primary">Update Info</button>
+                <button type="button" id="deleteItemBtn" class="btn-danger">Delete Item</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ORDER -->
+    <section id="order" class="tab-content">
+      <h1>Orders</h1>
+      <p class="subtitle">Customer orders, delivery address aur ordered items ki poori detail.</p>
+      <div id="ownerOrdersList" class="orders-stack"></div>
+    </section>
+
+    <!-- 4. USERS -->
+    <section id="users" class="tab-content">
+      <h1>Registered Users</h1>
+      <p class="subtitle">Sabhi users ka mobile number, username aur order summary.</p>
+      <div id="ownerUsersList" class="users-stack"></div>
+    </section>
+  </main>
+
+  <script src="owner.js"></script>
+</body>
+</html>
