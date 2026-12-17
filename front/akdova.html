@@ -208,7 +208,22 @@
           Pincode
           <input type="text" id="del-pincode" maxlength="10" placeholder="6-digit pincode" required />
         </label>
-        <button type="submit" class="btn-primary">Confirm Order</button>
+
+        <div class="option-block">
+          <span class="option-label">Payment Method:</span>
+          <div style="display: flex; gap: 16px; margin-top: 6px;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="radio" name="payment_method" value="COD" checked />
+              Cash on Delivery
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="radio" name="payment_method" value="Online" />
+              Online Payment
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" id="confirm-order-btn" class="btn-primary">Confirm Order</button>
       </form>
     </div>
   </div>

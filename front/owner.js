@@ -1,30 +1,5 @@
 const OWNER_API_BASE = "https://akdova-backend.onrender.com";
 
-const navButtons = document.querySelectorAll(".nav-link[data-tab]");
-const tabSections = document.querySelectorAll(".tab-content");
-
-// Add Item DOM
-const addItemForm = document.getElementById("addItemForm");
-
-// Edit Item DOM
-const ownerItemsListEl = document.getElementById("ownerItemsList");
-const editEmptyStateEl = document.getElementById("editEmptyState");
-const editEditorWrapEl = document.getElementById("editEditorWrap");
-const editPreviewImagesEl = document.getElementById("editPreviewImages");
-const editItemForm = document.getElementById("editItemForm");
-const editItemIdInput = document.getElementById("editItemId");
-const editProductNameInput = document.getElementById("editProductName");
-const editRealPriceInput = document.getElementById("editRealPrice");
-const editDiscountInput = document.getElementById("editDiscount");
-const editStockInput = document.getElementById("editStock");
-const editSizesInput = document.getElementById("editSizes");
-const editAboutProductInput = document.getElementById("editAboutProduct");
-const deleteItemBtn = document.getElementById("deleteItemBtn");
-
-// Orders & Users DOM
-const ownerOrdersListEl = document.getElementById("ownerOrdersList");
-const ownerUsersListEl = document.getElementById("ownerUsersList");
-
 let ownerItemsCache = [];
 let selectedEditItemId = null;
 
@@ -32,9 +7,21 @@ function formatMoney(val) {
   return `₹${Number(val || 0).toLocaleString("en-IN")}`;
 }
 
+function escapeAttr(str) {
+  return String(str || "").split(String.fromCharCode(34)).join("&quot;");
+}
+
 function activateOwnerTab(tabId) {
-  navButtons.forEach((btn) => btn.classList.toggle("active", btn.dataset.tab === tabId));
-  tabSections.forEach((sec) => sec.classList.toggle("active", sec.id === tabId));
+  const navButtons = document.querySelectorAll(".nav-link[data-tab]");
+  const tabSections = document.querySelectorAll(".tab-content");
+
+  navButtons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tabId);
+  });
+
+  tabSections.forEach((sec) => {
+    sec.classList.toggle("active", sec.id === tabId);
+  });
 
   if (tabId === "edit-item") {
     loadOwnerItems();
@@ -45,33 +32,107 @@ function activateOwnerTab(tabId) {
   }
 }
 
-navButtons.forEach((btn) => {
-  btn.addEventListener("click", () => activateOwnerTab(btn.dataset.tab));
-});
+document.addEventListener("DOMContentLoaded", () => {
+  const navMenu = document.querySelector(".nav-menu");
+  const addItemForm = document.getElementById("addItemForm");
+  const editItemForm = document.getElementById("editItemForm");
+  const deleteItemBtn = document.getElementById("deleteItemBtn");
 
-// 1. Add Item
-addItemForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const formData = new FormData(addItemForm);
-
-  try {
-    const res = await fetch(`${OWNER_API_BASE}/api/items`, {
-      method: "POST",
-      body: formData,
+  if (navMenu) {
+    navMenu.addEventListener("click", (e) => {
+      const btn = e.target.closest(".nav-link[data-tab]");
+      if (!btn) return;
+      e.preventDefault();
+      activateOwnerTab(btn.dataset.tab);
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Item save nahi ho paya.");
+  }
 
-    alert(`Item #${data.item_id} save ho gaya!`);
-    addItemForm.reset();
-    await loadOwnerItems();
-  } catch (err) {
-    alert(err.message);
+  if (addItemForm) {
+    addItemForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(addItemForm);
+
+      try {
+        const res = await fetch(`${OWNER_API_BASE}/api/items`, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Item save nahi ho paya.");
+
+        alert(`Item #${data.item_id} save ho gaya!`);
+        addItemForm.reset();
+        await loadOwnerItems();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  }
+
+  if (editItemForm) {
+    editItemForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const itemId = Number(document.getElementById("editItemId").value);
+      if (!itemId) return;
+
+      try {
+        const res = await fetch(`${OWNER_API_BASE}/api/items/${itemId}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_name: document.getElementById("editProductName").value.trim(),
+            real_price: Number(document.getElementById("editRealPrice").value),
+            discount: Number(document.getElementById("editDiscount").value || 0),
+            available_stock: Number(document.getElementById("editStock").value),
+            available_sizes: document.getElementById("editSizes").value.trim(),
+            about_product: document.getElementById("editAboutProduct").value.trim(),
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Update failed");
+
+        alert("Item information update ho gayi!");
+        await loadOwnerItems();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  }
+
+  if (deleteItemBtn) {
+    deleteItemBtn.addEventListener("click", async () => {
+      const itemId = Number(document.getElementById("editItemId").value);
+      if (!itemId) return;
+
+      const ok = confirm(`Kya tum Item #${itemId} ko permanently delete karna chahte ho?`);
+      if (!ok) return;
+
+      try {
+        const res = await fetch(`${OWNER_API_BASE}/api/items/${itemId}`, {
+          method: "DELETE",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || "Delete failed");
+
+        alert("Item delete ho gaya!");
+        selectedEditItemId = null;
+        document.getElementById("editEditorWrap").style.display = "none";
+        document.getElementById("editEmptyState").style.display = "block";
+        await loadOwnerItems();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
   }
 });
 
-// 2. Edit Item (View Images + Edit Info Only + Delete)
 async function loadOwnerItems() {
+  const ownerItemsListEl = document.getElementById("ownerItemsList");
+  const editEmptyStateEl = document.getElementById("editEmptyState");
+  const editEditorWrapEl = document.getElementById("editEditorWrap");
+  if (!ownerItemsListEl) return;
+
   ownerItemsListEl.innerHTML = `<p class="muted-note">Items load ho rahe hain...</p>`;
 
   try {
@@ -82,8 +143,8 @@ async function loadOwnerItems() {
     ownerItemsCache = data.items || [];
     if (!ownerItemsCache.length) {
       ownerItemsListEl.innerHTML = `<p class="muted-note">Koi item upload nahi hua hai.</p>`;
-      editEditorWrapEl.style.display = "none";
-      editEmptyStateEl.style.display = "block";
+      if (editEditorWrapEl) editEditorWrapEl.style.display = "none";
+      if (editEmptyStateEl) editEmptyStateEl.style.display = "block";
       return;
     }
 
@@ -121,99 +182,55 @@ async function loadOwnerItems() {
 }
 
 function selectItemForInfoEdit(item) {
+  const editEmptyStateEl = document.getElementById("editEmptyState");
+  const editEditorWrapEl = document.getElementById("editEditorWrap");
+  const editPreviewImagesEl = document.getElementById("editPreviewImages");
+  const ownerItemsListEl = document.getElementById("ownerItemsList");
+
   selectedEditItemId = item.item_id;
-  editEmptyStateEl.style.display = "none";
-  editEditorWrapEl.style.display = "block";
+  if (editEmptyStateEl) editEmptyStateEl.style.display = "none";
+  if (editEditorWrapEl) editEditorWrapEl.style.display = "block";
 
-  ownerItemsListEl.querySelectorAll(".owner-item-row").forEach((row) => {
-    row.classList.toggle("selected", Number(row.dataset.id) === Number(item.item_id));
-  });
+  if (ownerItemsListEl) {
+    ownerItemsListEl.querySelectorAll(".owner-item-row").forEach((row) => {
+      row.classList.toggle("selected", Number(row.dataset.id) === Number(item.item_id));
+    });
+  }
 
-  // Images preview (sirf dekhne ke liye, edit/replace nahi)
   const imgs = [];
   if (item.main_img) imgs.push({ url: item.main_img, tag: "Main" });
   (item.other_images || []).forEach((img, idx) => {
     imgs.push({ url: img.url, tag: `Other ${idx + 1}` });
   });
 
-  editPreviewImagesEl.innerHTML = imgs.length
-    ? imgs
-        .map(
-          (im) => `
-            <div class="preview-img-box">
-              <img src="${im.url}" alt="${item.product_name}" />
-              <span>${im.tag}</span>
-            </div>
-          `
-        )
-        .join("")
-    : `<p class="muted-note">No image found.</p>`;
+  if (editPreviewImagesEl) {
+    editPreviewImagesEl.innerHTML = imgs.length
+      ? imgs
+          .map(
+            (im) => `
+              <div class="preview-img-box">
+                <img src="${im.url}" alt="${item.product_name}" />
+                <span>${im.tag}</span>
+              </div>
+            `
+          )
+          .join("")
+      : `<p class="muted-note">No image found.</p>`;
+  }
 
-  // Sirf item ki information form mein bharo
-  editItemIdInput.value = item.item_id;
-  editProductNameInput.value = item.product_name || "";
-  editRealPriceInput.value = item.real_price ?? 0;
-  editDiscountInput.value = item.discount ?? 0;
-  editStockInput.value = item.available_stock ?? 0;
-  editSizesInput.value = (item.available_sizes || []).join(", ");
-  editAboutProductInput.value = item.about_product || "";
+  document.getElementById("editItemId").value = item.item_id;
+  document.getElementById("editProductName").value = item.product_name || "";
+  document.getElementById("editRealPrice").value = item.real_price ?? 0;
+  document.getElementById("editDiscount").value = item.discount ?? 0;
+  document.getElementById("editStock").value = item.available_stock ?? 0;
+  document.getElementById("editSizes").value = (item.available_sizes || []).join(", ");
+  document.getElementById("editAboutProduct").value = item.about_product || "";
 }
 
-editItemForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const itemId = Number(editItemIdInput.value);
-  if (!itemId) return;
-
-  try {
-    const res = await fetch(`${OWNER_API_BASE}/api/items/${itemId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        product_name: editProductNameInput.value.trim(),
-        real_price: Number(editRealPriceInput.value),
-        discount: Number(editDiscountInput.value || 0),
-        available_stock: Number(editStockInput.value),
-        available_sizes: editSizesInput.value.trim(),
-        about_product: editAboutProductInput.value.trim(),
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Update failed");
-
-    alert("Item information update ho gayi!");
-    await loadOwnerItems();
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-deleteItemBtn.addEventListener("click", async () => {
-  const itemId = Number(editItemIdInput.value);
-  if (!itemId) return;
-
-  const ok = confirm(`Kya tum Item #${itemId} ko permanently delete karna chahte ho?`);
-  if (!ok) return;
-
-  try {
-    const res = await fetch(`${OWNER_API_BASE}/api/items/${itemId}`, {
-      method: "DELETE",
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Delete failed");
-
-    alert("Item delete ho gaya!");
-    selectedEditItemId = null;
-    editEditorWrapEl.style.display = "none";
-    editEmptyStateEl.style.display = "block";
-    await loadOwnerItems();
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
-// 3. Orders Tab
 async function loadOwnerOrders() {
+  const ownerOrdersListEl = document.getElementById("ownerOrdersList");
+  if (!ownerOrdersListEl) return;
+
   ownerOrdersListEl.innerHTML = `<p class="muted-note">Orders load ho rahe hain...</p>`;
 
   try {
@@ -228,12 +245,22 @@ async function loadOwnerOrders() {
     }
 
     ownerOrdersListEl.innerHTML = orders
-      .map(
-        (ord) => `
-          <div class="order-box">
+      .map((ord) => {
+        const isCancelled = Boolean(ord.is_cancelled) || ord.order_status === "Cancelled";
+        return `
+          <div
+            class="order-box"
+            style="${isCancelled ? "background:#fee2e2; border:2px solid #dc2626;" : ""}"
+          >
             <div class="order-top">
               <div>
                 <strong>Order #${ord.order_id}</strong> — Total: <strong>${formatMoney(ord.total_amount)}</strong>
+                | Payment: <strong>${ord.payment_method || "COD"}</strong>
+                ${
+                  isCancelled
+                    ? `<span style="margin-left:8px; padding:2px 8px; border-radius:6px; background:#dc2626; color:#fff; font-weight:700;">CANCELLED</span>`
+                    : ""
+                }
               </div>
               <div>
                 <select class="order-status-select" data-order-id="${ord.order_id}">
@@ -267,9 +294,47 @@ async function loadOwnerOrders() {
                 )
                 .join("")}
             </ul>
+
+            <div style="margin-top:12px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+              <strong>Tracking Updates (User ko dikhengi):</strong>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-top:8px;">
+                <input
+                  type="text"
+                  class="track-step1-input"
+                  data-order-id="${ord.order_id}"
+                  placeholder="1. Order pack ho gaya + kab tak pahunchega"
+                  value="${escapeAttr(ord.tracking_step1 || "")}"
+                  style="padding:8px; border:1px solid #cbd5e1; border-radius:6px;"
+                />
+                <input
+                  type="text"
+                  class="track-step2-input"
+                  data-order-id="${ord.order_id}"
+                  placeholder="2. Yahan pahunch gaya (Location)"
+                  value="${escapeAttr(ord.tracking_step2 || "")}"
+                  style="padding:8px; border:1px solid #cbd5e1; border-radius:6px;"
+                />
+                <input
+                  type="text"
+                  class="track-step3-input"
+                  data-order-id="${ord.order_id}"
+                  placeholder="3. Aaj deliver ho jayega"
+                  value="${escapeAttr(ord.tracking_step3 || "")}"
+                  style="padding:8px; border:1px solid #cbd5e1; border-radius:6px;"
+                />
+              </div>
+              <button
+                type="button"
+                class="btn-primary save-tracking-btn"
+                data-order-id="${ord.order_id}"
+                style="margin-top:8px;"
+              >
+                Save Tracking
+              </button>
+            </div>
           </div>
-        `
-      )
+        `;
+      })
       .join("");
 
     ownerOrdersListEl.querySelectorAll(".order-status-select").forEach((sel) => {
@@ -286,6 +351,43 @@ async function loadOwnerOrders() {
           alert(dataUpd.message || "Status update nahi ho paya.");
         } else {
           alert(`Order #${orderId} status updated to ${newStatus}`);
+          await loadOwnerOrders();
+        }
+      });
+    });
+
+    ownerOrdersListEl.querySelectorAll(".save-tracking-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.dataset.orderId;
+        const step1Input = ownerOrdersListEl.querySelector(`.track-step1-input[data-order-id="${orderId}"]`);
+        const step2Input = ownerOrdersListEl.querySelector(`.track-step2-input[data-order-id="${orderId}"]`);
+        const step3Input = ownerOrdersListEl.querySelector(`.track-step3-input[data-order-id="${orderId}"]`);
+
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+
+        try {
+          const resTrack = await fetch(`${OWNER_API_BASE}/api/orders/${orderId}/tracking`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              tracking_step1: step1Input ? step1Input.value.trim() : "",
+              tracking_step2: step2Input ? step2Input.value.trim() : "",
+              tracking_step3: step3Input ? step3Input.value.trim() : "",
+            }),
+          });
+          const dataTrack = await resTrack.json();
+          if (!resTrack.ok) {
+            throw new Error(dataTrack.message || `Tracking save nahi ho payi (Status ${resTrack.status}).`);
+          }
+
+          alert(`Order #${orderId} tracking update ho gayi!`);
+          await loadOwnerOrders();
+        } catch (err) {
+          alert(err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Save Tracking";
         }
       });
     });
@@ -294,8 +396,10 @@ async function loadOwnerOrders() {
   }
 }
 
-// 4. Users Tab
 async function loadOwnerUsers() {
+  const ownerUsersListEl = document.getElementById("ownerUsersList");
+  if (!ownerUsersListEl) return;
+
   ownerUsersListEl.innerHTML = `<p class="muted-note">Users load ho rahe hain...</p>`;
 
   try {

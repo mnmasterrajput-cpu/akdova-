@@ -57,6 +57,7 @@ const delPhoneInput = document.getElementById("del-phone");
 const delAddressInput = document.getElementById("del-address");
 const delCityInput = document.getElementById("del-city");
 const delPincodeInput = document.getElementById("del-pincode");
+const confirmOrderBtn = document.getElementById("confirm-order-btn");
 
 let allProducts = [];
 let activeProduct = null;
@@ -64,6 +65,7 @@ let selectedSize = null;
 let selectedQty = 1;
 let pendingAfterLoginCallback = null;
 let pendingCheckoutData = null; // { source: "direct" | "cart", item?, total }
+let isPlacingOrder = false;
 
 function formatINR(amount) {
   return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
@@ -502,25 +504,39 @@ async function loadUserCart() {
   }
 }
 
-// Delivery & Order Placement
+// Delivery & Order Placement (with Double-Click / Loading Protection)
 function openDeliveryModal(user, checkoutPayload) {
   pendingCheckoutData = checkoutPayload;
   deliveryTotalPreviewEl.textContent = formatINR(checkoutPayload.total);
   delNameInput.value = user.username || "";
   delPhoneInput.value = user.mobile_number || "";
+  const defaultCodRadio = deliveryForm.querySelector('input[name="payment_method"][value="COD"]');
+  if (defaultCodRadio) defaultCodRadio.checked = true;
+  confirmOrderBtn.disabled = false;
+  confirmOrderBtn.textContent = "Confirm Order";
   deliveryModal.classList.add("open");
   deliveryModal.setAttribute("aria-hidden", "false");
 }
 
 function closeDeliveryModal() {
+  if (isPlacingOrder) return;
   deliveryModal.classList.remove("open");
   deliveryModal.setAttribute("aria-hidden", "true");
 }
 
 deliveryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (isPlacingOrder) return;
+
   const user = getLoggedInUser();
   if (!user || !pendingCheckoutData) return;
+
+  const selectedPaymentEl = deliveryForm.querySelector('input[name="payment_method"]:checked');
+  const paymentMethod = selectedPaymentEl ? selectedPaymentEl.value : "COD";
+
+  isPlacingOrder = true;
+  confirmOrderBtn.disabled = true;
+  confirmOrderBtn.textContent = "Order Place Ho Raha Hai...";
 
   try {
     const res = await fetch(`${API_BASE}/api/orders`, {
@@ -534,6 +550,7 @@ deliveryForm.addEventListener("submit", async (e) => {
         delivery_address: delAddressInput.value.trim(),
         city: delCityInput.value.trim(),
         pincode: delPincodeInput.value.trim(),
+        payment_method: paymentMethod,
         source: pendingCheckoutData.source,
         item: pendingCheckoutData.item || null,
       }),
@@ -542,14 +559,21 @@ deliveryForm.addEventListener("submit", async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || "Order failed");
 
+    isPlacingOrder = false;
+    confirmOrderBtn.disabled = false;
+    confirmOrderBtn.textContent = "Confirm Order";
+
     closeDeliveryModal();
     deliveryForm.reset();
     pendingCheckoutData = null;
 
     await refreshCartCountBadge();
-    alert(`Order #${data.order_id} place ho gaya! Total: ${formatINR(data.total_amount)}`);
+    alert(`Order #${data.order_id} (${paymentMethod}) place ho gaya! Total: ${formatINR(data.total_amount)}`);
     switchTab("order");
   } catch (err) {
+    isPlacingOrder = false;
+    confirmOrderBtn.disabled = false;
+    confirmOrderBtn.textContent = "Confirm Order";
     alert(err.message);
   }
 });
@@ -559,7 +583,7 @@ deliveryModal.addEventListener("click", (e) => {
   if (e.target === deliveryModal) closeDeliveryModal();
 });
 
-// My Orders View
+// My Orders View (Tracking + Cancel Button)
 async function loadUserOrders() {
   const user = getLoggedInUser();
   if (!user) return;
@@ -574,19 +598,37 @@ async function loadUserOrders() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || "Failed to load orders");
 
-    const orders = data.orders || [];
-    if (!orders.length) {
-      ordersListEl.innerHTML = `<p>Abhi tak koi order place nahi hua hai.</p>`;
+    const activeOrders = (data.orders || []).filter(
+      (ord) => !(Boolean(ord.is_cancelled) || ord.order_status === "Cancelled")
+    );
+
+    if (!activeOrders.length) {
+      ordersListEl.innerHTML = `<p>Abhi tak koi active order nahi hai.</p>`;
       return;
     }
 
-    ordersListEl.innerHTML = orders
+    ordersListEl.innerHTML = activeOrders
       .map(
         (ord) => `
           <div class="order-card">
-            <div><strong>Order #${ord.order_id}</strong> — Status: ${ord.order_status}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div>
+                <strong>Order #${ord.order_id}</strong> — Status: <strong>${ord.order_status}</strong>
+                | Payment: <strong>${ord.payment_method || "COD"}</strong>
+              </div>
+              <button type="button" class="btn-danger-sm cancel-order-btn" data-order-id="${ord.order_id}">Cancel Order</button>
+            </div>
+
             <div>Total: <strong>${formatINR(ord.total_amount)}</strong></div>
             <div>Deliver To: ${ord.customer_name} (${ord.delivery_phone}), ${ord.delivery_address}, ${ord.city} - ${ord.pincode}</div>
+
+            <div style="margin-top:10px; padding:10px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0;">
+              <strong>Order Tracking:</strong>
+              <div style="margin-top:4px;">1. Pack & Delivery Date: <span>${ord.tracking_step1 || "Pending"}</span></div>
+              <div>2. Current Location: <span>${ord.tracking_step2 || "Pending"}</span></div>
+              <div>3. Out for Delivery Today: <span>${ord.tracking_step3 || "Pending"}</span></div>
+            </div>
+
             <ul style="margin-top:8px; padding-left:18px;">
               ${ord.items
                 .map(
@@ -599,6 +641,34 @@ async function loadUserOrders() {
         `
       )
       .join("");
+
+    ordersListEl.querySelectorAll(".cancel-order-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.dataset.orderId;
+        const ok = confirm(`Kya aap Order #${orderId} cancel karna chahte hain?`);
+        if (!ok) return;
+
+        btn.disabled = true;
+        btn.textContent = "Cancelling...";
+
+        try {
+          const resCancel = await fetch(`${API_BASE}/api/orders/${orderId}/cancel`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mobile_no: user.mobile_number }),
+          });
+          const dataCancel = await resCancel.json();
+          if (!resCancel.ok) throw new Error(dataCancel.message || "Cancel nahi ho paya.");
+
+          alert(`Order #${orderId} cancel ho gaya.`);
+          await loadUserOrders();
+        } catch (err) {
+          btn.disabled = false;
+          btn.textContent = "Cancel Order";
+          alert(err.message);
+        }
+      });
+    });
   } catch (err) {
     ordersListEl.innerHTML = `<p>${err.message}</p>`;
   }

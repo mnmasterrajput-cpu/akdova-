@@ -148,7 +148,6 @@ select {
   cursor: pointer;
 }
 
-/* Edit Item Layout */
 .edit-layout {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
@@ -239,7 +238,6 @@ select {
   margin-top: 4px;
 }
 
-/* Orders & Users */
 .orders-stack,
 .users-stack {
   display: flex;

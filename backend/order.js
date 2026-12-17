@@ -16,6 +16,7 @@ router.post("/", async (req, res) => {
     const deliveryAddress = String(req.body.delivery_address || "").trim();
     const city = String(req.body.city || "").trim();
     const pincode = String(req.body.pincode || "").trim();
+    const paymentMethod = req.body.payment_method === "Online" ? "Online" : "COD";
     const source = req.body.source === "cart" ? "cart" : "direct";
     const directItem = req.body.item || null;
 
@@ -125,8 +126,8 @@ router.post("/", async (req, res) => {
 
     const [orderResult] = await conn.execute(
       `INSERT INTO orders
-         (user_id, mobile_no, customer_name, delivery_phone, delivery_address, city, pincode, total_amount, order_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Placed')`,
+         (user_id, mobile_no, customer_name, delivery_phone, delivery_address, city, pincode, total_amount, payment_method, is_cancelled, order_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, 'Placed')`,
       [
         userRow.user_id,
         mobileNo,
@@ -136,6 +137,7 @@ router.post("/", async (req, res) => {
         city,
         pincode,
         totalAmount,
+        paymentMethod,
       ]
     );
 
@@ -177,6 +179,7 @@ router.post("/", async (req, res) => {
       message: "Order successfully place ho gaya!",
       order_id: orderId,
       total_amount: totalAmount,
+      payment_method: paymentMethod,
     });
   } catch (err) {
     if (conn && txStarted) {
@@ -188,6 +191,47 @@ router.post("/", async (req, res) => {
     }
     console.error("Order placement error:", err);
     return res.status(500).json({ message: "Order place karne mein server error aaya." });
+  } finally {
+    if (conn) conn.release();
+  }
+});
+
+// User: Cancel an order (sets is_cancelled = TRUE and order_status = 'Cancelled')
+router.patch("/:order_id/cancel", async (req, res) => {
+  let conn;
+  try {
+    const orderId = Number(req.params.order_id);
+    const mobileNo = String(req.body.mobile_no || "").trim();
+
+    if (!orderId || !mobileNo) {
+      return res.status(400).json({ message: "Valid order_id aur mobile_no zaroori hai." });
+    }
+
+    conn = await db.getConnection();
+    const [[existing]] = await conn.execute(
+      `SELECT order_id, mobile_no, is_cancelled, order_status FROM orders WHERE order_id = ?`,
+      [orderId]
+    );
+
+    if (!existing) {
+      return res.status(404).json({ message: "Order nahi mila." });
+    }
+
+    if (String(existing.mobile_no).trim() !== mobileNo) {
+      return res.status(403).json({ message: "Aap sirf apna order cancel kar sakte hain." });
+    }
+
+    await conn.execute(
+      `UPDATE orders
+       SET is_cancelled = TRUE, order_status = 'Cancelled'
+       WHERE order_id = ?`,
+      [orderId]
+    );
+
+    return res.status(200).json({ message: "Order cancel ho gaya hai." });
+  } catch (err) {
+    console.error("Order cancel error:", err);
+    return res.status(500).json({ message: "Order cancel karne mein error aaya." });
   } finally {
     if (conn) conn.release();
   }
@@ -210,7 +254,12 @@ router.get("/user/:mobile_no", async (req, res) => {
          o.city,
          o.pincode,
          o.total_amount,
+         o.payment_method,
+         o.is_cancelled,
          o.order_status,
+         o.tracking_step1,
+         o.tracking_step2,
+         o.tracking_step3,
          o.created_at,
          oi.product_name,
          oi.selected_size,
@@ -236,7 +285,12 @@ router.get("/user/:mobile_no", async (req, res) => {
           city: r.city,
           pincode: r.pincode,
           total_amount: Number(r.total_amount),
+          payment_method: r.payment_method || "COD",
+          is_cancelled: Boolean(r.is_cancelled),
           order_status: r.order_status,
+          tracking_step1: r.tracking_step1 || "",
+          tracking_step2: r.tracking_step2 || "",
+          tracking_step3: r.tracking_step3 || "",
           created_at: r.created_at,
           items: [],
         });
@@ -278,7 +332,12 @@ router.get("/", async (req, res) => {
          o.city,
          o.pincode,
          o.total_amount,
+         o.payment_method,
+         o.is_cancelled,
          o.order_status,
+         o.tracking_step1,
+         o.tracking_step2,
+         o.tracking_step3,
          o.created_at,
          oi.product_name,
          oi.selected_size,
@@ -305,7 +364,12 @@ router.get("/", async (req, res) => {
           city: r.city,
           pincode: r.pincode,
           total_amount: Number(r.total_amount),
+          payment_method: r.payment_method || "COD",
+          is_cancelled: Boolean(r.is_cancelled),
           order_status: r.order_status,
+          tracking_step1: r.tracking_step1 || "",
+          tracking_step2: r.tracking_step2 || "",
+          tracking_step3: r.tracking_step3 || "",
           created_at: r.created_at,
           items: [],
         });
@@ -328,7 +392,9 @@ router.get("/", async (req, res) => {
   } finally {
     if (conn) conn.release();
   }
-  // Owner: Update order status
+});
+
+// Owner: Update order status
 router.patch("/:order_id/status", async (req, res) => {
   let conn;
   try {
@@ -341,9 +407,11 @@ router.patch("/:order_id/status", async (req, res) => {
     }
 
     conn = await db.getConnection();
+    const isCancelledVal = status === "Cancelled" ? 1 : 0;
+
     const [result] = await conn.execute(
-      `UPDATE orders SET order_status = ? WHERE order_id = ?`,
-      [status, orderId]
+      `UPDATE orders SET order_status = ?, is_cancelled = ? WHERE order_id = ?`,
+      [status, isCancelledVal, orderId]
     );
 
     if (result.affectedRows === 0) {
@@ -358,6 +426,39 @@ router.patch("/:order_id/status", async (req, res) => {
     if (conn) conn.release();
   }
 });
+
+// Owner: Update 3 tracking steps for an order
+router.patch("/:order_id/tracking", async (req, res) => {
+  let conn;
+  try {
+    const orderId = Number(req.params.order_id);
+    const step1 = String(req.body.tracking_step1 || "").trim() || null;
+    const step2 = String(req.body.tracking_step2 || "").trim() || null;
+    const step3 = String(req.body.tracking_step3 || "").trim() || null;
+
+    if (!orderId) {
+      return res.status(400).json({ message: "Valid order_id zaroori hai." });
+    }
+
+    conn = await db.getConnection();
+    const [result] = await conn.execute(
+      `UPDATE orders
+       SET tracking_step1 = ?, tracking_step2 = ?, tracking_step3 = ?
+       WHERE order_id = ?`,
+      [step1, step2, step3, orderId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Order nahi mila." });
+    }
+
+    return res.status(200).json({ message: "Tracking details update ho gayi!" });
+  } catch (err) {
+    console.error("Tracking update error:", err);
+    return res.status(500).json({ message: "Tracking update karne mein error aaya." });
+  } finally {
+    if (conn) conn.release();
+  }
 });
 
 module.exports = router;
